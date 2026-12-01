@@ -18,8 +18,8 @@ set_website_framed(False)
 
 @dataclass
 class SRH:
-    uv_upper: list[float] #(the first value in the list is west/east and the second is north/south
-    uv_lower: list[float]
+    uv_upper: list[float] #(the first value in the list is west/east and the second is north/south)
+    uv_lower: list[float] #(the first value in the list is west/east and the second is north/south)
     upper_alt: int
     lower_alt: int
     storm_u: float
@@ -59,7 +59,7 @@ def initial_supercell(state: State) -> Page:
         "There are many factors that play into the conditions of a supercell!\n",
         "You will be prompted through a set of input conditions to determine the\n",
         "storm relative helicity.\n",
-        "The lower and upper altitude values should be number in kilometers, EX: 3 kilometers = 10,000 ft.\n",
+        "The lower and upper altitude values should be a single digit number in kilometers, EX: 3 kilometers (ENTER 3) = 10,000 ft.\n",
         "Enter the lower altitude:\n",
         "Hint: the lower altitude is typically 0.\n",
         TextBox("lower_altitude", 0),
@@ -69,7 +69,7 @@ def initial_supercell(state: State) -> Page:
 
 @route
 def enter_lower(state: State, lower_altitude: int) -> Page:
-    state.srh_conditions[0].lower_alt = lower_altitude
+    state.srh_conditions[-1].lower_alt = lower_altitude
     return Page(state, [
         "Enter the upper altitude:\n",
         TextBox("upper_altitude", 0),
@@ -78,7 +78,7 @@ def enter_lower(state: State, lower_altitude: int) -> Page:
 
 @route
 def enter_upper(state: State, upper_altitude: int) -> Page:
-    state.srh_conditions[0].upper_alt = upper_altitude
+    state.srh_conditions[-1].upper_alt = upper_altitude
     return Page(state, [
         "Great! Now we need to know the wind velocity conditions.\n",
         "What is the upper wind velocity west/east? The input should be a decimal.\n",
@@ -89,7 +89,7 @@ def enter_upper(state: State, upper_altitude: int) -> Page:
 
 @route
 def enter_upper_WEV(state: State, upper_west_east_velocity: float) -> Page:
-    state.srh_conditions[0].uv_upper[0] = upper_west_east_velocity
+    state.srh_conditions[-1].uv_upper[0] = upper_west_east_velocity
     return Page(state, [
         "What is the upper wind velocity north/south?\n",
         TextBox("upper_north_south_velocity", 0.0),
@@ -98,7 +98,7 @@ def enter_upper_WEV(state: State, upper_west_east_velocity: float) -> Page:
 
 @route
 def enter_upper_NSV(state: State, upper_north_south_velocity: float) -> Page:
-    state.srh_conditions[0].uv_upper[1] = upper_north_south_velocity
+    state.srh_conditions[-1].uv_upper[1] = upper_north_south_velocity
     return Page(state, [
         "What is the lower west/east velocity\n",
         TextBox("lower_west_east_velocity", 0.0),
@@ -107,7 +107,7 @@ def enter_upper_NSV(state: State, upper_north_south_velocity: float) -> Page:
 
 @route
 def enter_lower_WEV(state: State, lower_west_east_velocity: float) -> Page:
-    state.srh_conditions[0].uv_lower[0] = lower_west_east_velocity
+    state.srh_conditions[-1].uv_lower[0] = lower_west_east_velocity
     return Page(state, [
         "What is the lower north/south velocity?\n",
         TextBox("lower_north_south_velocity", 0.0),
@@ -116,7 +116,7 @@ def enter_lower_WEV(state: State, lower_west_east_velocity: float) -> Page:
 
 @route
 def enter_lower_NSV(state: State, lower_north_south_velocity: float) -> Page:
-    state.srh_conditions[0].uv_lower[1] = lower_north_south_velocity
+    state.srh_conditions[-1].uv_lower[1] = lower_north_south_velocity
     return Page(state, [
         "Great! Now we need to collect the storm motion for west/east and north/south.",
         "What's the motion of the storm horizontally (west/east)? Enter a negative or positive decimal.",
@@ -126,7 +126,7 @@ def enter_lower_NSV(state: State, lower_north_south_velocity: float) -> Page:
 
 @route
 def enter_west_east_motion(state: State, west_east_motion: float ) -> Page:
-    state.srh_conditions[0].storm_u = west_east_motion
+    state.srh_conditions[-1].storm_u = west_east_motion
     return Page(state, [
         "What is the storm motion vertically (north/south)?\n",
         TextBox("north_south_motion", 0.0),
@@ -135,7 +135,7 @@ def enter_west_east_motion(state: State, west_east_motion: float ) -> Page:
 
 @route
 def enter_north_south_motion(state: State, north_south_motion: float) -> Page:
-    state.srh_conditions[0].storm_v = north_south_motion
+    state.srh_conditions[-1].storm_v = north_south_motion
     return Page(state, [
         "Now we have satisfied all the variables needed to calculate the storm relative helicity!\n",
         "Click Calculate to reveal your storm's helicity!\n",
@@ -149,6 +149,11 @@ def calculate_srh(conditions: SRH) -> float:
     change_u = conditions.uv_upper[0] - conditions.uv_lower[0]
     change_v = conditions.uv_upper[1] - conditions.uv_lower[1]
 
+    #General formula for forecasting in calculating the storm relative helicity that would traditionally
+    #use u and v as variables. Without knowing each existing variable, the equation is originally integrable,
+    #a calculus 1 concept. It would be too complicated to calculate all of these variables, and the user would
+    #then need to also understand meteorological concepts in equations, which would require too many inputs.
+    
     storm_relative_helicity = ((u_average - conditions.storm_u) * change_v
                                - (v_average - conditions.storm_v) * change_u)
     return storm_relative_helicity
@@ -165,7 +170,7 @@ def compare_srh_risk(srh_value: float) -> str:
 
 @route
 def calculate_SRH(state: State) -> Page:
-    result = calculate_srh(state.srh_conditions[0])
+    result = calculate_srh(state.srh_conditions[-1])
     risk = compare_srh_risk(result)
     
     state.likelihood_scale = risk
@@ -177,21 +182,22 @@ def calculate_SRH(state: State) -> Page:
         "Compare your data with real SRH values from past tornadoes: \n",
         Button("Compare Data", "compare_plot_data"),
     ])
-    
-def add_plot_data(srh_value: float) -> list[float]:
-    #Past tornado SRH values:
-    #tornado_locations = [[Butler County, Missouri], [Moore, Oklahoma], [Bridge Creek–Moore, Oklahoma]]
-    srh_values = [272.0, 156.0, 338.0]
-    srh_values.append(srh_value)
-    return srh_values
 
 @route
 def compare_plot_data(state: State) -> Page:
-    result = calculate_srh(state.srh_conditions[0])
-    values = add_plot_data(result)
+    values = [272.0, 156.0, 338.0]
 
-    locations = ["Butler County", "Moore", "Bridge Creek-Moore", "User data"]
-    
+    locations = [
+        "Butler County",
+        "Moore",
+        "Bridge Creek-Moore"
+    ]
+
+    for index, conditions in enumerate(state.srh_conditions):
+        result = calculate_srh(conditions)
+        values.append(result)
+        locations.append("Storm " + str(index + 1))
+
     plt.bar(locations, values)
     plt.xlabel("Storm")
     plt.ylabel("SRH (m²/s²)")
@@ -206,6 +212,7 @@ def compare_plot_data(state: State) -> Page:
         "some more conditions.\n",
         MatPlotLibPlot(),
         Button("Add More Conditions", "get_dew_point_measurements"),
+        Button("Go To Results", "retrieve_overall"),
     ])
 
 @route
@@ -220,7 +227,7 @@ def get_dew_point_measurements(state: State) -> Page:
         TextBox("temperature", 0.0),
         "What is the humidity: ",
         TextBox("humidity", 0.0),
-        Button("Calculate Dew Point", "use_dew_point"),
+        Button("Calculate", "use_dew_point"),
     ])
 
 def calculate_dew_point(temperature: float, humidity: float) -> float:
@@ -233,7 +240,7 @@ def calculate_dew_point(temperature: float, humidity: float) -> float:
 def compare_dew_point(dew_point: float) -> str:
     if dew_point <= 13:
         return "unfavorable and not likely"
-    if 13 < dew_point < 16:
+    if 13 < dew_point < 17:
         return "generally favorable and possibly likely"
     if dew_point >= 17:
         return "favorable and likely"
@@ -278,7 +285,7 @@ def compare_locations(location: str) -> str:
     if location == "South":
         return "favorable"
     else:
-        return "unfavorable"
+        return "Not Valid"
 
 @route
 def get_location(state: State, location: str) -> Page:
@@ -296,8 +303,15 @@ def get_location(state: State, location: str) -> Page:
 @route
 def retrieve_overall(state: State) -> Page:
     # Calculate SRH
-    srh_result = calculate_srh(state.srh_conditions[0])
-    srh_assessment = compare_srh_risk(srh_result)
+    srh_results = []
+    srh_assessments = []
+
+    for index, conditions in enumerate(state.srh_conditions):
+        result = calculate_srh(conditions)
+        srh_results.append(result)
+
+        assessment = compare_srh_risk(result)
+        srh_assessments.append(assessment)
 
     # Calculate dew point
     dew_point = calculate_dew_point(
@@ -309,35 +323,54 @@ def retrieve_overall(state: State) -> Page:
     # Calculate location
     location_assessment = compare_locations(state.weather.location)
 
-    return Page(state, [
+    # Create results to display
+    display_results = [
         "OVERALL RESULTS\n",
         "--------------------------\n",
+    ]
 
-        "Storm Relative Helicity:\n",
-        str(round(srh_result, 2)) + " m²/s²\n",
-        "SRH Assessment: ",
-        srh_assessment,
-        "\n\n",
+    for index, result in enumerate(srh_results):
+        display_results.append("Storm " + str(index + 1) + ":\n")
+        display_results.append("Storm Relative Helicity:\n")
+        display_results.append(str(round(result, 2)) + " m²/s²\n")
+        display_results.append("SRH Assessment: ")
+        display_results.append(srh_assessments[index])
+        display_results.append("\n\n")
 
+    display_results.extend([
         "Dew Point:\n",
         str(round(dew_point, 2)) + "°C\n",
         "Dew Point Assessment: ",
         dew_point_assessment,
         "\n\n",
-
         "Location:\n",
         state.weather.location,
         "\n",
         "Location Assessment: ",
         location_assessment,
         "\n\n",
-
         "These are environmental indicators, not a prediction "
-        "that a tornado will form."
+        "that a tornado will form.\n\n",
+        "Add another set of storm conditions to calculate a new helicity!\n",
+        Button("Add Storm", "add_storm"),
+    ])
+
+    return Page(state, display_results)
+
+@route
+def add_storm(state: State) -> Page:
+    state.srh_conditions.append(
+        SRH([0.0, 0.0], [0.0, 0.0], 0, 0, 0.0, 0.0)
+    )
+
+    return Page(state, [
+        "Enter the conditions for your new storm.",
+        TextBox("lower_altitude", 0),
+        Button("Enter Lower", "enter_lower")
     ])
         
-
-start_server(State(
+if __name__ == "__main__":
+    start_server(State(
     [SRH([0.0, 0.0], [0.0, 0.0], 0, 0, 0.0, 0.0)],
     outside_conditions(0.0, "", 0.0),
     "",
